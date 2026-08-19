@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>이차함수 그래프 그리기 & 자동채점</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Pretendard", "Noto Sans KR", Arial, sans-serif;
+    background: #f4f7fb;
+    color: #18202b;
+  }
+  .wrap {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+  h1 { margin: 0 0 6px; font-size: 28px; }
+  .subtitle { margin: 0; color: #667085; font-size: 14px; }
+
+  /* 시작 화면 */
+  #startScreen {
+    min-height: 88vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .start-card {
+    width: min(920px, 100%);
+    background: white;
+    border: 1px solid #dde4ee;
+    border-radius: 24px;
+    padding: 34px;
+    box-shadow: 0 12px 38px rgba(31, 41, 55, .08);
+  }
+  .start-card h1 { text-align: center; font-size: 32px; }
+  .start-card > p {
+    text-align: center;
+    color: #667085;
+    margin: 8px 0 26px;
+  }
+  .level-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  .level {
+    border: 2px solid #e1e6ee;
+    border-radius: 18px;
+    padding: 22px 18px;
+    background: #fff;
+    cursor: pointer;
+    text-align: left;
+    transition: .16s ease;
+  }
+  .level:hover {
+    transform: translateY(-2px);
+    border-color: #7aa5ff;
+    box-shadow: 0 8px 24px rgba(37,99,235,.10);
+  }
+  .level-tag {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: #eef4ff;
+    color: #2557aa;
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 11px;
+  }
+  .level-equation {
+    font-family: "Cambria Math", "Times New Roman", serif;
+    font-size: 25px;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+  .level-desc { font-size: 13px; line-height: 1.6; color: #667085; }
+
+  /* 학습 화면 */
+  #practiceScreen { display: none; }
+  .top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 18px;
+  }
+  .top-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .top-actions button {
+    width: auto;
+    margin: 0;
+    padding: 9px 13px;
+  }
+  .question-box {
+    background: white;
+    border: 1px solid #dde4ee;
+    border-radius: 18px;
+    padding: 18px 22px;
+    box-shadow: 0 6px 22px rgba(31, 41, 55, .06);
+    margin-bottom: 16px;
+  }
+  .question-label {
+    font-size: 13px;
+    color: #667085;
+    font-weight: 700;
+    margin-bottom: 7px;
+  }
+  #equation {
+    font-family: "Cambria Math", "Times New Roman", serif;
+    font-size: 31px;
+    font-weight: 700;
+  }
+  #typeText {
+    margin-top: 7px;
+    color: #667085;
+    font-size: 13px;
+  }
+  .main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 18px;
+    align-items: start;
+  }
+  .canvas-card {
+    position: relative;
+    background: white;
+    border: 1px solid #dde4ee;
+    border-radius: 18px;
+    padding: 12px;
+    box-shadow: 0 6px 22px rgba(31, 41, 55, .06);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    height: auto;
+    border-radius: 12px;
+    background: white;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  .side {
+    background: white;
+    border: 1px solid #dde4ee;
+    border-radius: 18px;
+    padding: 18px;
+    box-shadow: 0 6px 22px rgba(31, 41, 55, .06);
+  }
+  .side h2 { margin: 0 0 12px; font-size: 18px; }
+
+  button {
+    width: 100%;
+    border-radius: 11px;
+    border: 1px solid #cfd7e3;
+    font-size: 15px;
+    padding: 12px 14px;
+    margin-top: 9px;
+    font-weight: 800;
+    cursor: pointer;
+    background: white;
+  }
+  button:hover { filter: brightness(.98); }
+  .primary { background: #2563eb; color: white; border-color: #2563eb; }
+  .success { background: #0f9d72; color: white; border-color: #0f9d72; }
+
+  .hint {
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: #667085;
+    margin: 14px 2px 2px;
+  }
+
+  #result {
+    display: none;
+    margin-top: 16px;
+    padding: 15px;
+    border-radius: 14px;
+    background: #f7f9fc;
+    border: 1px solid #e0e6ef;
+  }
+  #score { font-size: 34px; font-weight: 900; margin: 2px 0 5px; }
+  #feedback { font-size: 13px; line-height: 1.55; color: #475467; }
+
+  .criteria {
+    display: grid;
+    gap: 8px;
+    margin-top: 13px;
+  }
+  .criterion {
+    background: white;
+    border: 1px solid #e4e8ef;
+    border-radius: 11px;
+    padding: 10px 11px;
+  }
+  .criterion-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .criterion-title { font-size: 13px; font-weight: 800; }
+  .criterion-status { font-size: 12px; font-weight: 800; }
+  .criterion-desc { font-size: 12px; color: #667085; line-height: 1.45; }
+  .good { color: #087a57; }
+  .warn { color: #b76a00; }
+  .bad { color: #c43232; }
+
+  .score-detail {
+    margin-top: 12px;
+    display: grid;
+    gap: 7px;
+    font-size: 12px;
+  }
+  .bar {
+    height: 7px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #e6eaf0;
+    margin-top: 3px;
+  }
+  .bar > div {
+    height: 100%;
+    background: #2563eb;
+    width: 0%;
+  }
+  .legend {
+    margin-top: 10px;
+    font-size: 12px;
+    color: #667085;
+  }
+  .badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: #eef4ff;
+    color: #2b5ab5;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+
+  @media (max-width: 900px) {
+    .level-grid { grid-template-columns: 1fr; }
+    .main { grid-template-columns: 1fr; }
+    .side { order: -1; }
+    .top { align-items: flex-start; flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 시작 화면 -->
+  <section id="startScreen">
+    <div class="start-card">
+      <h1>이차함수 그래프 그리기</h1>
+      <p>학습할 유형을 선택한 뒤, 식을 보고 좌표평면에 그래프를 직접 그려 보세요.</p>
+
+      <div class="level-grid">
+        <button class="level" data-mode="basic">
+          <span class="level-tag">1단계</span>
+          <div class="level-equation">y = ax²</div>
+          <div class="level-desc">계수 a에 따라 포물선의 방향과 벌어진 정도를 확인합니다.</div>
+        </button>
+
+        <button class="level" data-mode="vertical">
+          <span class="level-tag">2단계</span>
+          <div class="level-equation">y = ax² + q</div>
+          <div class="level-desc">그래프가 y축 방향으로 이동한 경우를 연습합니다.</div>
+        </button>
+
+        <button class="level" data-mode="horizontal">
+          <span class="level-tag">3단계</span>
+          <div class="level-equation">y = a(x − p)²</div>
+          <div class="level-desc">그래프가 x축 방향으로 이동한 경우를 연습합니다.</div>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 문제 풀이 화면 -->
+  <section id="practiceScreen">
+    <div class="top">
+      <div>
+        <h1>이차함수 그래프 그리기</h1>
+        <p class="subtitle">좌표평면 위에 직접 그린 뒤 채점해 보세요.</p>
+      </div>
+      <div class="top-actions">
+        <button id="changeLevelBtn">유형 다시 선택</button>
+      </div>
+    </div>
+
+    <div class="question-box">
+      <div class="question-label">문제</div>
+      <div id="equation"></div>
+      <div id="typeText"></div>
+    </div>
+
+    <div class="main">
+      <div class="canvas-card">
+        <canvas id="graph" width="700" height="700"></canvas>
+      </div>
+
+      <aside class="side">
+        <span class="badge" id="levelBadge"></span>
+        <h2>그래프를 직접 그려 보세요</h2>
+
+        <button id="newBtn">같은 유형 새 문제</button>
+        <button id="clearBtn">그림 지우기</button>
+        <button class="success" id="gradeBtn">채점하기</button>
+        <button id="answerBtn">정답 보기 / 숨기기</button>
+
+        <div id="result">
+          <div style="font-size:13px;color:#667085;font-weight:700;">채점 결과</div>
+          <div id="score">0점</div>
+          <div id="feedback"></div>
+
+          <div class="criteria">
+            <div class="criterion">
+              <div class="criterion-top">
+                <span class="criterion-title">① 꼭짓점 위치</span>
+                <span id="vertexStatus" class="criterion-status"></span>
+              </div>
+              <div id="vertexDesc" class="criterion-desc"></div>
+            </div>
+
+            <div class="criterion">
+              <div class="criterion-top">
+                <span class="criterion-title">② 대칭축 기준 대칭</span>
+                <span id="symmetryStatus" class="criterion-status"></span>
+              </div>
+              <div id="symmetryDesc" class="criterion-desc"></div>
+            </div>
+
+            <div class="criterion">
+              <div class="criterion-top">
+                <span class="criterion-title">③ 포물선의 볼록 방향</span>
+                <span id="concavityStatus" class="criterion-status"></span>
+              </div>
+              <div id="concavityDesc" class="criterion-desc"></div>
+            </div>
+          </div>
+
+          <div class="score-detail">
+            <div>
+              <div>전체 모양 완성도 <span id="coverageText"></span></div>
+              <div class="bar"><div id="coverageBar"></div></div>
+            </div>
+            <div>
+              <div>정답 그래프와의 정확도 <span id="accuracyText"></span></div>
+              <div class="bar"><div id="accuracyBar"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <p class="hint">
+          • 마우스, 터치, 태블릿 펜으로 그릴 수 있습니다.<br>
+          • 여러 번 나누어 그려도 됩니다.<br>
+          • 채점은 전체 모양뿐 아니라 꼭짓점, 대칭성, 볼록 방향도 따로 확인합니다.<br>
+          • 빨간 점선은 정답 확인용입니다.
+        </p>
+      </aside>
+    </div>
+  </section>
+</div>
+
+<script>
+const startScreen = document.getElementById('startScreen');
+const practiceScreen = document.getElementById('practiceScreen');
+const levelButtons = document.querySelectorAll('.level');
+const changeLevelBtn = document.getElementById('changeLevelBtn');
+
+const canvas = document.getElementById('graph');
+const ctx = canvas.getContext('2d');
+
+const equationEl = document.getElementById('equation');
+const typeText = document.getElementById('typeText');
+const levelBadge = document.getElementById('levelBadge');
+const newBtn = document.getElementById('newBtn');
+const clearBtn = document.getElementById('clearBtn');
+const gradeBtn = document.getElementById('gradeBtn');
+const answerBtn = document.getElementById('answerBtn');
+
+const resultBox = document.getElementById('result');
+const scoreEl = document.getElementById('score');
+const feedbackEl = document.getElementById('feedback');
+
+const vertexStatus = document.getElementById('vertexStatus');
+const vertexDesc = document.getElementById('vertexDesc');
+const symmetryStatus = document.getElementById('symmetryStatus');
+const symmetryDesc = document.getElementById('symmetryDesc');
+const concavityStatus = document.getElementById('concavityStatus');
+const concavityDesc = document.getElementById('concavityDesc');
+
+const coverageText = document.getElementById('coverageText');
+const accuracyText = document.getElementById('accuracyText');
+const coverageBar = document.getElementById('coverageBar');
+const accuracyBar = document.getElementById('accuracyBar');
+
+const W = canvas.width;
+const H = canvas.height;
+
+// 좌표평면 범위
+const xMin = -5, xMax = 5;
+const yMin = -5, yMax = 5;
+
+let mode = 'basic';
+let problem = { a: 1, p: 0, q: 0 };
+let strokes = [];
+let currentStroke = null;
+let drawing = false;
+let showAnswer = false;
+
+function xToPx(x) {
+  return (x - xMin) / (xMax - xMin) * W;
+}
+function yToPx(y) {
+  return H - (y - yMin) / (yMax - yMin) * H;
+}
+function pxToX(px) {
+  return xMin + px / W * (xMax - xMin);
+}
+function pxToY(py) {
+  return yMin + (H - py) / H * (yMax - yMin);
+}
+function f(x) {
+  return problem.a * (x - problem.p) * (x - problem.p) + problem.q;
+}
+
+function median(values) {
+  if (!values.length) return null;
+  const a = [...values].sort((x, y) => x - y);
+  const m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+
+function clamp(v, min=0, max=1) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function equationText() {
+  const {a, p, q} = problem;
+  const aText = a === 1 ? '' : a === -1 ? '−' : String(a);
+
+  if (mode === 'basic') {
+    return `y = ${aText}x²`;
+  }
+
+  if (mode === 'vertical') {
+    const qText = q > 0 ? ` + ${q}` : ` − ${Math.abs(q)}`;
+    return `y = ${aText}x²${qText}`;
+  }
+
+  const inside = p > 0 ? `x − ${p}` : `x + ${Math.abs(p)}`;
+  return `y = ${aText}(${inside})²`;
+}
+
+function modeName() {
+  if (mode === 'basic') return '1단계 · y = ax²';
+  if (mode === 'vertical') return '2단계 · y = ax² + q';
+  return '3단계 · y = a(x − p)²';
+}
+
+function generateProblem() {
+  showAnswer = false;
+  strokes = [];
+  resultBox.style.display = 'none';
+
+  if (mode === 'basic') {
+    const aChoices = [-3, -2, -1, 1, 2, 3];
+    problem = {
+      a: aChoices[Math.floor(Math.random() * aChoices.length)],
+      p: 0,
+      q: 0
+    };
+  }
+
+  if (mode === 'vertical') {
+    const aChoices = [-2, -1, 1, 2];
+    const qChoices = [-4, -3, -2, -1, 1, 2, 3, 4];
+    problem = {
+      a: aChoices[Math.floor(Math.random() * aChoices.length)],
+      p: 0,
+      q: qChoices[Math.floor(Math.random() * qChoices.length)]
+    };
+  }
+
+  if (mode === 'horizontal') {
+    const aChoices = [-2, -1, 1, 2];
+    const pChoices = [-3, -2, -1, 1, 2, 3];
+    problem = {
+      a: aChoices[Math.floor(Math.random() * aChoices.length)],
+      p: pChoices[Math.floor(Math.random() * pChoices.length)],
+      q: 0
+    };
+  }
+
+  equationEl.textContent = equationText();
+  typeText.textContent = `대칭축: x = ${problem.p}  ·  꼭짓점: (${problem.p}, ${problem.q})는 식을 분석해 직접 찾아보세요.`;
+  // 위 안내에서 정답을 직접 노출하지 않도록 실제 화면에는 대칭축/꼭짓점 수치를 가린다.
+  typeText.textContent = '식을 분석하여 꼭짓점, 대칭축, 포물선의 방향을 생각하며 그려 보세요.';
+  levelBadge.textContent = modeName();
+  drawAll();
+}
+
+function drawGrid() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  // 1 단위 격자
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#e8edf4';
+
+  for (let x = Math.ceil(xMin); x <= xMax; x++) {
+    const px = xToPx(x);
+    ctx.beginPath();
+    ctx.moveTo(px, 0);
+    ctx.lineTo(px, H);
+    ctx.stroke();
+  }
+  for (let y = Math.ceil(yMin); y <= yMax; y++) {
+    const py = yToPx(y);
+    ctx.beginPath();
+    ctx.moveTo(0, py);
+    ctx.lineTo(W, py);
+    ctx.stroke();
+  }
+
+  const xAxisY = yToPx(0);
+  const yAxisX = xToPx(0);
+
+  // 축
+  ctx.strokeStyle = '#1f2937';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, xAxisY);
+  ctx.lineTo(W, xAxisY);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(yAxisX, 0);
+  ctx.lineTo(yAxisX, H);
+  ctx.stroke();
+
+  // 화살표
+  ctx.fillStyle = '#1f2937';
+  ctx.beginPath();
+  ctx.moveTo(W - 3, xAxisY);
+  ctx.lineTo(W - 13, xAxisY - 6);
+  ctx.lineTo(W - 13, xAxisY + 6);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(yAxisX, 3);
+  ctx.lineTo(yAxisX - 6, 13);
+  ctx.lineTo(yAxisX + 6, 13);
+  ctx.fill();
+
+  // 모든 정수 눈금과 숫자 표시
+  ctx.font = '12px Arial';
+  ctx.fillStyle = '#374151';
+  ctx.strokeStyle = '#1f2937';
+  ctx.lineWidth = 1.1;
+
+  // x축: -5 ~ 5 모든 정수
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (let x = Math.ceil(xMin); x <= xMax; x++) {
+    const px = xToPx(x);
+    ctx.beginPath();
+    ctx.moveTo(px, xAxisY - 4);
+    ctx.lineTo(px, xAxisY + 4);
+    ctx.stroke();
+    ctx.fillText(String(x), px, xAxisY + 7);
+  }
+
+  // y축: -5 ~ 5 모든 정수
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let y = Math.ceil(yMin); y <= yMax; y++) {
+    const py = yToPx(y);
+    ctx.beginPath();
+    ctx.moveTo(yAxisX - 4, py);
+    ctx.lineTo(yAxisX + 4, py);
+    ctx.stroke();
+
+    // 원점의 0은 x축 표기와 겹치지 않도록 왼쪽에 표시
+    ctx.fillText(String(y), yAxisX - 8, py);
+  }
+
+  ctx.font = 'bold 15px Arial';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('x', W - 18, xAxisY + 10);
+  ctx.fillText('y', yAxisX + 10, 7);
+}
+
+function drawStudentStrokes() {
+  ctx.strokeStyle = '#2563eb';
+  ctx.lineWidth = 4.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (const stroke of strokes) {
+    if (stroke.length < 1) continue;
+    ctx.beginPath();
+    ctx.moveTo(stroke[0].x, stroke[0].y);
+    for (let i = 1; i < stroke.length; i++) {
+      ctx.lineTo(stroke[i].x, stroke[i].y);
+    }
+    if (stroke.length === 1) {
+      ctx.lineTo(stroke[0].x + .1, stroke[0].y + .1);
+    }
+    ctx.stroke();
+  }
+}
+
+function drawCorrectGraph() {
+  ctx.save();
+  ctx.strokeStyle = '#e53935';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([8, 7]);
+
+  let started = false;
+  ctx.beginPath();
+
+  for (let px = 0; px <= W; px += 1) {
+    const x = pxToX(px);
+    const y = f(x);
+    const py = yToPx(y);
+
+    if (py >= -30 && py <= H + 30) {
+      if (!started) {
+        ctx.moveTo(px, py);
+        started = true;
+      } else {
+        ctx.lineTo(px, py);
+      }
+    } else {
+      started = false;
+    }
+  }
+  ctx.stroke();
+
+  // 정답 확인 시 꼭짓점도 표시
+  const vx = xToPx(problem.p);
+  const vy = yToPx(problem.q);
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#e53935';
+  ctx.beginPath();
+  ctx.arc(vx, vy, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawAll() {
+  drawGrid();
+  drawStudentStrokes();
+  if (showAnswer) drawCorrectGraph();
+}
+
+function getCanvasPoint(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  return {
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top) * scaleY
+  };
+}
+
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  drawing = true;
+  canvas.setPointerCapture(e.pointerId);
+  currentStroke = [];
+  strokes.push(currentStroke);
+  currentStroke.push(getCanvasPoint(e));
+  drawAll();
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!drawing || !currentStroke) return;
+  e.preventDefault();
+  const pt = getCanvasPoint(e);
+  const last = currentStroke[currentStroke.length - 1];
+
+  if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 1.2) {
+    currentStroke.push(pt);
+    drawAll();
+  }
+});
+
+function stopDrawing(e) {
+  if (!drawing) return;
+  drawing = false;
+  currentStroke = null;
+  if (e && canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) {
+    canvas.releasePointerCapture(e.pointerId);
+  }
+}
+canvas.addEventListener('pointerup', stopDrawing);
+canvas.addEventListener('pointercancel', stopDrawing);
+canvas.addEventListener('pointerleave', e => {
+  if (e.buttons === 0) stopDrawing(e);
+});
+
+function allUserPoints() {
+  return strokes.flat();
+}
+
+function visibleTargetPoints(step = 5) {
+  const pts = [];
+  for (let px = 0; px <= W; px += step) {
+    const x = pxToX(px);
+    const y = f(x);
+    const py = yToPx(y);
+    if (py >= 0 && py <= H) pts.push({x: px, y: py});
+  }
+  return pts;
+}
+
+function nearestDistance(point, userPts) {
+  let minD2 = Infinity;
+  for (const u of userPts) {
+    const dx = point.x - u.x;
+    const dy = point.y - u.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < minD2) minD2 = d2;
+  }
+  return Math.sqrt(minD2);
+}
+
+function distanceToIdeal(point) {
+  const x = pxToX(point.x);
+  const idealY = yToPx(f(x));
+  return Math.abs(point.y - idealY);
+}
+
+function evaluateVertex(userPts) {
+  const vertex = {x: xToPx(problem.p), y: yToPx(problem.q)};
+  const d = nearestDistance(vertex, userPts);
+  const score = clamp(1 - d / 60);
+  return { score, distance: d, pass: d <= 25 };
+}
+
+function pointsNearX(userPts, targetX, tolerance=0.18) {
+  return userPts.filter(pt => Math.abs(pxToX(pt.x) - targetX) <= tolerance);
+}
+
+function evaluateSymmetry(userPts) {
+  // 실제 학생 그림에서 대칭축 x=p를 기준으로 좌우 y값이 비슷한지 평가
+  const samples = [];
+  const maxDx = Math.min(
+    problem.p - xMin,
+    xMax - problem.p,
+    3.5
+  );
+
+  for (let dx = 0.4; dx <= maxDx; dx += 0.35) {
+    const lx = problem.p - dx;
+    const rx = problem.p + dx;
+
+    // 정답 그래프가 화면 안에 있는 위치만 사용
+    const idealY = f(lx);
+    if (idealY < yMin || idealY > yMax) continue;
+
+    const leftPts = pointsNearX(userPts, lx);
+    const rightPts = pointsNearX(userPts, rx);
+
+    if (!leftPts.length || !rightPts.length) {
+      samples.push(0);
+      continue;
+    }
+
+    const leftY = median(leftPts.map(pt => pxToY(pt.y)));
+    const rightY = median(rightPts.map(pt => pxToY(pt.y)));
+    const diff = Math.abs(leftY - rightY);
+
+    samples.push(clamp(1 - diff / 1.3));
+  }
+
+  if (!samples.length) return { score: 0, pass: false };
+  const score = samples.reduce((a,b) => a+b, 0) / samples.length;
+  return { score, pass: score >= 0.72 };
+}
+
+function evaluateConcavity(userPts) {
+  // 꼭짓점 부근과 양쪽 가지의 높이를 비교해 ∪ / ∩ 방향을 판별
+  const centerPts = userPts.filter(pt => {
+    const x = pxToX(pt.x);
+    return Math.abs(x - problem.p) <= 0.55;
+  });
+
+  const sidePts = userPts.filter(pt => {
+    const x = pxToX(pt.x);
+    const dx = Math.abs(x - problem.p);
+    return dx >= 1.0 && dx <= 2.6;
+  });
+
+  if (centerPts.length < 3 || sidePts.length < 6) {
+    return {
+      detected: null,
+      correct: false,
+      score: 0.25
+    };
+  }
+
+  const centerY = median(centerPts.map(pt => pxToY(pt.y)));
+  const sideY = median(sidePts.map(pt => pxToY(pt.y)));
+
+  let detected = null;
+  if (sideY > centerY + 0.35) detected = 'down';   // ∪ : 아래로 볼록
+  else if (sideY < centerY - 0.35) detected = 'up'; // ∩ : 위로 볼록
+
+  const expected = problem.a > 0 ? 'down' : 'up';
+  const correct = detected === expected;
+
+  return {
+    detected,
+    correct,
+    score: correct ? 1 : (detected === null ? 0.35 : 0)
+  };
+}
+
+function setCriterion(statusEl, descEl, level, statusText, descText) {
+  statusEl.className = `criterion-status ${level}`;
+  statusEl.textContent = statusText;
+  descEl.textContent = descText;
+}
+
+function grade() {
+  const userPts = allUserPoints();
+
+  if (userPts.length < 15) {
+    resultBox.style.display = 'block';
+    scoreEl.textContent = '0점';
+    feedbackEl.textContent = '그래프가 거의 그려지지 않았어요. 포물선을 충분히 그린 뒤 다시 채점해 보세요.';
+    setCriterion(vertexStatus, vertexDesc, 'bad', '확인 불가', `정답 꼭짓점은 (${problem.p}, ${problem.q})입니다.`);
+    setCriterion(symmetryStatus, symmetryDesc, 'bad', '확인 불가', `정답 대칭축은 x = ${problem.p}입니다.`);
+    const expectedText = problem.a > 0 ? '아래로 볼록(∪)' : '위로 볼록(∩)';
+    setCriterion(concavityStatus, concavityDesc, 'bad', '확인 불가', `정답은 ${expectedText}입니다.`);
+    setBars(0, 0);
+    return;
+  }
+
+  const targetPts = visibleTargetPoints(5);
+
+  // 전체 완성도
+  const coverThreshold = 20;
+  let covered = 0;
+  let distSum = 0;
+
+  for (const t of targetPts) {
+    const d = nearestDistance(t, userPts);
+    distSum += Math.min(d, 80);
+    if (d <= coverThreshold) covered++;
+  }
+
+  const coverage = targetPts.length ? covered / targetPts.length : 0;
+  const meanTargetDistance = targetPts.length ? distSum / targetPts.length : 80;
+  const accuracy = clamp(1 - meanTargetDistance / 55);
+
+  let nearCount = 0;
+  for (const p of userPts) {
+    if (distanceToIdeal(p) <= 30) nearCount++;
+  }
+  const cleanliness = nearCount / userPts.length;
+  const shapeScore = 0.48 * coverage + 0.42 * accuracy + 0.10 * cleanliness;
+
+  // 세부 기준
+  const vertex = evaluateVertex(userPts);
+  const symmetry = evaluateSymmetry(userPts);
+  const concavity = evaluateConcavity(userPts);
+
+  // 총점: 전체 모양 40, 꼭짓점 20, 대칭 20, 볼록 방향 20
+  let score = Math.round(
+    shapeScore * 40 +
+    vertex.score * 20 +
+    symmetry.score * 20 +
+    concavity.score * 20
+  );
+  score = Math.max(0, Math.min(100, score));
+
+  // 꼭짓점 표시
+  if (vertex.pass) {
+    setCriterion(
+      vertexStatus, vertexDesc, 'good', '✓ 정확함',
+      `꼭짓점 (${problem.p}, ${problem.q}) 부근을 잘 지나갔습니다.`
+    );
+  } else if (vertex.score >= .45) {
+    setCriterion(
+      vertexStatus, vertexDesc, 'warn', '△ 조금 어긋남',
+      `정답 꼭짓점은 (${problem.p}, ${problem.q})입니다. 꼭짓점 위치를 조금 더 정확히 맞춰 보세요.`
+    );
+  } else {
+    setCriterion(
+      vertexStatus, vertexDesc, 'bad', '✕ 다시 확인',
+      `정답 꼭짓점은 (${problem.p}, ${problem.q})입니다. 현재 그림은 꼭짓점에서 많이 벗어났습니다.`
+    );
+  }
+
+  // 대칭성 표시
+  if (symmetry.pass) {
+    setCriterion(
+      symmetryStatus, symmetryDesc, 'good', '✓ 대칭',
+      `대칭축 x = ${problem.p}를 기준으로 좌우 모양이 잘 대칭됩니다.`
+    );
+  } else if (symmetry.score >= .45) {
+    setCriterion(
+      symmetryStatus, symmetryDesc, 'warn', '△ 거의 대칭',
+      `대칭축은 x = ${problem.p}입니다. 좌우 가지의 높이를 조금 더 비슷하게 맞춰 보세요.`
+    );
+  } else {
+    setCriterion(
+      symmetryStatus, symmetryDesc, 'bad', '✕ 비대칭',
+      `대칭축 x = ${problem.p}를 기준으로 좌우 모양의 차이가 큽니다.`
+    );
+  }
+
+  // 볼록 방향 표시
+  const expectedText = problem.a > 0 ? '아래로 볼록(∪)' : '위로 볼록(∩)';
+  let detectedText = '판별하기 어려움';
+  if (concavity.detected === 'down') detectedText = '아래로 볼록(∪)';
+  if (concavity.detected === 'up') detectedText = '위로 볼록(∩)';
+
+  if (concavity.correct) {
+    setCriterion(
+      concavityStatus, concavityDesc, 'good', '✓ 방향 정확',
+      `정답은 ${expectedText}이며, 그린 그래프도 ${detectedText}으로 판단됩니다.`
+    );
+  } else if (concavity.detected === null) {
+    setCriterion(
+      concavityStatus, concavityDesc, 'warn', '△ 판별 어려움',
+      `정답은 ${expectedText}입니다. 양쪽 가지를 조금 더 길게 그려 주세요.`
+    );
+  } else {
+    setCriterion(
+      concavityStatus, concavityDesc, 'bad', '✕ 방향 반대',
+      `정답은 ${expectedText}이지만, 현재 그림은 ${detectedText}으로 판단됩니다.`
+    );
+  }
+
+  // 종합 피드백
+  let feedback = '';
+  if (score >= 90) {
+    feedback = '그래프의 핵심 특징을 매우 정확하게 표현했습니다.';
+  } else if (score >= 75) {
+    feedback = '전체적인 그래프는 잘 그렸습니다. 아래 세부 항목에서 표시된 부분을 조금만 다듬어 보세요.';
+  } else if (score >= 55) {
+    feedback = '그래프의 기본 방향은 잡았습니다. 꼭짓점과 대칭축을 먼저 확인한 뒤 좌우 가지를 다시 그려 보세요.';
+  } else {
+    feedback = '식에서 a의 부호, 꼭짓점, 대칭축을 먼저 찾고 그 세 가지를 기준으로 다시 그려 보세요.';
+  }
+
+  resultBox.style.display = 'block';
+  scoreEl.textContent = `${score}점`;
+  feedbackEl.textContent = feedback;
+  setBars(Math.round(coverage * 100), Math.round(accuracy * 100));
+}
+
+function setBars(cov, acc) {
+  coverageText.textContent = `${cov}%`;
+  accuracyText.textContent = `${acc}%`;
+  coverageBar.style.width = `${cov}%`;
+  accuracyBar.style.width = `${acc}%`;
+}
+
+levelButtons.forEach(btn => {
+  btn.addEventListener('click', () => {
+    mode = btn.dataset.mode;
+    startScreen.style.display = 'none';
+    practiceScreen.style.display = 'block';
+    generateProblem();
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  });
+});
+
+changeLevelBtn.addEventListener('click', () => {
+  strokes = [];
+  resultBox.style.display = 'none';
+  practiceScreen.style.display = 'none';
+  startScreen.style.display = 'flex';
+});
+
+newBtn.addEventListener('click', generateProblem);
+
+clearBtn.addEventListener('click', () => {
+  strokes = [];
+  resultBox.style.display = 'none';
+  drawAll();
+});
+
+gradeBtn.addEventListener('click', grade);
+
+answerBtn.addEventListener('click', () => {
+  showAnswer = !showAnswer;
+  drawAll();
+});
+
+drawGrid();
+window.addEventListener('resize', () => {
+  // 캔버스의 실제 좌표계는 고정하고 화면 표시 크기만 반응형으로 조절한다.
+  drawAll();
+});
+
+</script>
+</body>
+</html>
