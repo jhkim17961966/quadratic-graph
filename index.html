@@ -165,6 +165,11 @@
     background: white;
   }
   button:hover { filter: brightness(.98); }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: .55;
+    filter: none;
+  }
   .primary { background: #2563eb; color: white; border-color: #2563eb; }
   .success { background: #0f9d72; color: white; border-color: #0f9d72; }
 
@@ -312,9 +317,15 @@
         <h2>그래프를 직접 그려 보세요</h2>
 
         <button id="newBtn">같은 유형 새 문제</button>
-        <button id="clearBtn">그림 지우기</button>
+
+        <div class="tool-row" aria-label="그리기 도구">
+          <button id="penBtn" class="tool-btn active" type="button">✏️ 펜</button>
+          <button id="eraserBtn" class="tool-btn" type="button">▰ 지우개</button>
+        </div>
+
+        <button id="clearBtn">그림 전체 지우기</button>
         <button class="success" id="gradeBtn">채점하기</button>
-        <button id="answerBtn">정답 보기 / 숨기기</button>
+        <button id="answerBtn">정답 확인</button>
 
         <div id="result">
           <div style="font-size:13px;color:#667085;font-weight:700;">채점 결과</div>
@@ -362,8 +373,10 @@
         <p class="hint">
           • 마우스, 터치, 태블릿 펜으로 그릴 수 있습니다.<br>
           • 여러 번 나누어 그려도 됩니다.<br>
+          • 작은 지우개를 선택한 뒤 잘못 그린 부분만 문질러 지울 수 있습니다.<br>
           • 채점은 전체 모양뿐 아니라 꼭짓점, 대칭성, 볼록 방향도 따로 확인합니다.<br>
-          • 빨간 점선은 정답 확인용입니다.
+          • 정답 확인을 누르면 그 문제는 종료되며 더 이상 수정할 수 없습니다.<br>
+          • 빨간 점선으로 정답을 확인한 뒤 다음 문제로 넘어가세요.
         </p>
       </aside>
     </div>
@@ -383,6 +396,8 @@ const equationEl = document.getElementById('equation');
 const typeText = document.getElementById('typeText');
 const levelBadge = document.getElementById('levelBadge');
 const newBtn = document.getElementById('newBtn');
+const penBtn = document.getElementById('penBtn');
+const eraserBtn = document.getElementById('eraserBtn');
 const clearBtn = document.getElementById('clearBtn');
 const gradeBtn = document.getElementById('gradeBtn');
 const answerBtn = document.getElementById('answerBtn');
@@ -416,6 +431,9 @@ let strokes = [];
 let currentStroke = null;
 let drawing = false;
 let showAnswer = false;
+let problemLocked = false;
+let drawingTool = 'pen';
+const ERASER_RADIUS = 18;
 
 function xToPx(x) {
   return (x - xMin) / (xMax - xMin) * W;
@@ -467,10 +485,39 @@ function modeName() {
   return '3단계 · y = a(x − p)²';
 }
 
+function setDrawingTool(tool) {
+  if (problemLocked) return;
+  drawingTool = tool;
+  drawing = false;
+  currentStroke = null;
+
+  penBtn.classList.toggle('active', tool === 'pen');
+  eraserBtn.classList.toggle('active', tool === 'eraser');
+
+  canvas.style.cursor = tool === 'eraser' ? 'cell' : 'crosshair';
+}
+
 function generateProblem() {
   showAnswer = false;
+  problemLocked = false;
+  drawing = false;
+  currentStroke = null;
   strokes = [];
   resultBox.style.display = 'none';
+
+  // 새 문제에서는 다시 그리기/채점/정답 확인이 가능하도록 복원
+  drawingTool = 'pen';
+  canvas.style.cursor = 'crosshair';
+  penBtn.disabled = false;
+  eraserBtn.disabled = false;
+  penBtn.classList.add('active');
+  eraserBtn.classList.remove('active');
+  clearBtn.disabled = false;
+  gradeBtn.disabled = false;
+  answerBtn.disabled = false;
+  answerBtn.textContent = '정답 확인';
+  newBtn.textContent = '같은 유형 새 문제';
+  newBtn.classList.remove('primary');
 
   if (mode === 'basic') {
     const aChoices = [-3, -2, -1, 1, 2, 3];
@@ -677,20 +724,70 @@ function getCanvasPoint(e) {
   };
 }
 
+function eraseAt(point) {
+  const radius2 = ERASER_RADIUS * ERASER_RADIUS;
+  const nextStrokes = [];
+
+  for (const stroke of strokes) {
+    let segment = [];
+
+    for (const p of stroke) {
+      const dx = p.x - point.x;
+      const dy = p.y - point.y;
+      const shouldErase = (dx * dx + dy * dy) <= radius2;
+
+      if (shouldErase) {
+        if (segment.length > 0) {
+          nextStrokes.push(segment);
+          segment = [];
+        }
+      } else {
+        segment.push(p);
+      }
+    }
+
+    if (segment.length > 0) {
+      nextStrokes.push(segment);
+    }
+  }
+
+  strokes = nextStrokes;
+}
+
 canvas.addEventListener('pointerdown', e => {
+  if (problemLocked) return;
   e.preventDefault();
   drawing = true;
   canvas.setPointerCapture(e.pointerId);
+
+  const pt = getCanvasPoint(e);
+
+  if (drawingTool === 'eraser') {
+    currentStroke = null;
+    eraseAt(pt);
+    drawAll();
+    return;
+  }
+
   currentStroke = [];
   strokes.push(currentStroke);
-  currentStroke.push(getCanvasPoint(e));
+  currentStroke.push(pt);
   drawAll();
 });
 
 canvas.addEventListener('pointermove', e => {
-  if (!drawing || !currentStroke) return;
+  if (problemLocked || !drawing) return;
   e.preventDefault();
+
   const pt = getCanvasPoint(e);
+
+  if (drawingTool === 'eraser') {
+    eraseAt(pt);
+    drawAll();
+    return;
+  }
+
+  if (!currentStroke) return;
   const last = currentStroke[currentStroke.length - 1];
 
   if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 1.2) {
@@ -748,8 +845,9 @@ function distanceToIdeal(point) {
 function evaluateVertex(userPts) {
   const vertex = {x: xToPx(problem.p), y: yToPx(problem.q)};
   const d = nearestDistance(vertex, userPts);
-  const score = clamp(1 - d / 60);
-  return { score, distance: d, pass: d <= 25 };
+  // 꼭짓점은 약 0.17칸(12px) 이내일 때만 정확한 것으로 판정
+  const score = Math.pow(clamp(1 - d / 38), 1.35);
+  return { score, distance: d, pass: d <= 12 };
 }
 
 function pointsNearX(userPts, targetX, tolerance=0.18) {
@@ -785,12 +883,12 @@ function evaluateSymmetry(userPts) {
     const rightY = median(rightPts.map(pt => pxToY(pt.y)));
     const diff = Math.abs(leftY - rightY);
 
-    samples.push(clamp(1 - diff / 1.3));
+    samples.push(Math.pow(clamp(1 - diff / 0.85), 1.25));
   }
 
   if (!samples.length) return { score: 0, pass: false };
   const score = samples.reduce((a,b) => a+b, 0) / samples.length;
-  return { score, pass: score >= 0.72 };
+  return { score, pass: score >= 0.82 };
 }
 
 function evaluateConcavity(userPts) {
@@ -855,7 +953,8 @@ function grade() {
   const targetPts = visibleTargetPoints(5);
 
   // 전체 완성도
-  const coverThreshold = 20;
+  // 이전보다 엄격하게: 약 0.17칸 이내만 '맞게 지나간 구간'으로 인정
+  const coverThreshold = 12;
   let covered = 0;
   let distSum = 0;
 
@@ -867,27 +966,33 @@ function grade() {
 
   const coverage = targetPts.length ? covered / targetPts.length : 0;
   const meanTargetDistance = targetPts.length ? distSum / targetPts.length : 80;
-  const accuracy = clamp(1 - meanTargetDistance / 55);
+  const accuracy = Math.pow(clamp(1 - meanTargetDistance / 34), 1.35);
 
   let nearCount = 0;
   for (const p of userPts) {
-    if (distanceToIdeal(p) <= 30) nearCount++;
+    if (distanceToIdeal(p) <= 18) nearCount++;
   }
   const cleanliness = nearCount / userPts.length;
-  const shapeScore = 0.48 * coverage + 0.42 * accuracy + 0.10 * cleanliness;
+  const shapeBase = 0.50 * coverage + 0.42 * accuracy + 0.08 * cleanliness;
+  const shapeScore = Math.pow(clamp(shapeBase), 1.18);
 
   // 세부 기준
   const vertex = evaluateVertex(userPts);
   const symmetry = evaluateSymmetry(userPts);
   const concavity = evaluateConcavity(userPts);
 
-  // 총점: 전체 모양 40, 꼭짓점 20, 대칭 20, 볼록 방향 20
+  // 엄격 채점: 전체 모양 55, 꼭짓점 20, 대칭 15, 볼록 방향 10
+  // 방향만 맞고 실제 곡선이 부정확한 경우 높은 점수가 나오지 않도록 모양 비중을 높임
   let score = Math.round(
-    shapeScore * 40 +
+    shapeScore * 55 +
     vertex.score * 20 +
-    symmetry.score * 20 +
-    concavity.score * 20
+    symmetry.score * 15 +
+    concavity.score * 10
   );
+
+  // 그래프 자체가 크게 어긋난 경우 상한을 둔다.
+  if (accuracy < 0.45) score = Math.min(score, 62);
+  if (coverage < 0.45) score = Math.min(score, 58);
   score = Math.max(0, Math.min(100, score));
 
   // 꼭짓점 표시
@@ -951,11 +1056,11 @@ function grade() {
 
   // 종합 피드백
   let feedback = '';
-  if (score >= 90) {
+  if (score >= 92) {
     feedback = '그래프의 핵심 특징을 매우 정확하게 표현했습니다.';
-  } else if (score >= 75) {
+  } else if (score >= 78) {
     feedback = '전체적인 그래프는 잘 그렸습니다. 아래 세부 항목에서 표시된 부분을 조금만 다듬어 보세요.';
-  } else if (score >= 55) {
+  } else if (score >= 58) {
     feedback = '그래프의 기본 방향은 잡았습니다. 꼭짓점과 대칭축을 먼저 확인한 뒤 좌우 가지를 다시 그려 보세요.';
   } else {
     feedback = '식에서 a의 부호, 꼭짓점, 대칭축을 먼저 찾고 그 세 가지를 기준으로 다시 그려 보세요.';
@@ -993,17 +1098,46 @@ changeLevelBtn.addEventListener('click', () => {
 
 newBtn.addEventListener('click', generateProblem);
 
+penBtn.addEventListener('click', () => {
+  setDrawingTool('pen');
+});
+
+eraserBtn.addEventListener('click', () => {
+  setDrawingTool('eraser');
+});
+
 clearBtn.addEventListener('click', () => {
+  if (problemLocked) return;
   strokes = [];
   resultBox.style.display = 'none';
   drawAll();
 });
 
-gradeBtn.addEventListener('click', grade);
+gradeBtn.addEventListener('click', () => {
+  if (problemLocked) return;
+  grade();
+});
 
 answerBtn.addEventListener('click', () => {
-  showAnswer = !showAnswer;
+  if (problemLocked) return;
+
+  // 정답을 확인하는 순간 현재 문제를 종료한다.
+  problemLocked = true;
+  drawing = false;
+  currentStroke = null;
+  showAnswer = true;
+
   drawAll();
+
+  canvas.style.cursor = 'not-allowed';
+  penBtn.disabled = true;
+  eraserBtn.disabled = true;
+  clearBtn.disabled = true;
+  gradeBtn.disabled = true;
+  answerBtn.disabled = true;
+  answerBtn.textContent = '정답 확인 완료';
+  newBtn.textContent = '다음 문제 →';
+  newBtn.classList.add('primary');
 });
 
 drawGrid();
